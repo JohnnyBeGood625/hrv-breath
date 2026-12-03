@@ -409,9 +409,12 @@ class HrvService : Service() {
         val samples = AccParser.parse(v) ?: return
         Live.accActive = true
         val now = SystemClock.elapsedRealtime()
-        for (s in samples) {
+        // One packet carries many samples (25 Hz): spread them back in time instead of
+        // giving them all the arrival time, which drew the wave as a staircase.
+        val n = samples.size
+        for ((idx, s) in samples.withIndex()) {
             val wave = breath.add(s[0], s[1], s[2]) ?: continue
-            Live.addBreath(now, wave.toFloat())
+            Live.addBreath(now - (n - 1 - idx) * 40L, wave.toFloat())
             recorder?.event("BreathSignal", String.format(Locale.US, "%.3f", wave))
         }
         val rate = breath.rate()

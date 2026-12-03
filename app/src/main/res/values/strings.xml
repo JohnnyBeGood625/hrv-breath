@@ -19,7 +19,7 @@
     <string name="label_rmssd">RMSSD 60 s, ms</string>
     <string name="label_breath">breaths / min</string>
     <string name="na">n/a</string>
-    <string name="legend">Green line: heart rate, last 60 s. Blue wave: chest movement (breathing).</string>
+    <string name="legend">Top: heart rate, last 60 s. Bottom: chest movement (breathing); a flat line means no breathing movement.</string>
     <string name="waiting">Waiting for data…</string>
 
     <string name="pacer">Breathing pacer</string>

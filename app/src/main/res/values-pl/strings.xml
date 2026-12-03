@@ -18,7 +18,7 @@
     <string name="label_rmssd">RMSSD 60 s, ms</string>
     <string name="label_breath">oddechy / min</string>
     <string name="na">b.d.</string>
-    <string name="legend">Zielona linia: tętno z ostatnich 60 s. Niebieska fala: ruch klatki piersiowej (oddech).</string>
+    <string name="legend">Góra: tętno z ostatnich 60 s. Dół: ruch klatki piersiowej (oddech); płaska linia oznacza brak ruchu oddechowego.</string>
     <string name="waiting">Czekam na dane…</string>
 
     <string name="pacer">Pacer oddechu</string>

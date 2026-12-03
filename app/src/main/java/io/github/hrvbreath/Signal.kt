@@ -174,16 +174,22 @@ class BreathEstimator {
             lastAxisPick = tick
         }
         val sd = std(win[axis])
-        if (sd < 1e-6) return 0.0
         val v = win[axis].last()
-        val thr = 0.4 * sd
+        // Floors (in mG) keep a breath hold flat instead of blowing sensor noise up to full scale.
+        val scale = maxOf(sd, MIN_SCALE)
+        val thr = 0.4 * maxOf(sd, MIN_THRESHOLD_SD)
         if (v < -thr) armedLow = true
         if (armedLow && v > thr) {
             if (crossings.isEmpty() || tick - crossings.last() >= 8) crossings.addLast(tick)
             armedLow = false
         }
         while (crossings.isNotEmpty() && tick - crossings.first() > 225) crossings.removeFirst()
-        return (v / sd).coerceIn(-3.0, 3.0)
+        return (v / scale).coerceIn(-3.0, 3.0)
+    }
+
+    private companion object {
+        const val MIN_SCALE = 6.0
+        const val MIN_THRESHOLD_SD = 3.0
     }
 
     /** Breaths per minute over the last 45 s, or null if not enough breaths yet. */

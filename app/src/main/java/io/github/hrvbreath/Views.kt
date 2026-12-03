@@ -36,18 +36,23 @@ class ChartView(ctx: Context, attrs: AttributeSet?) : View(ctx, attrs) {
         val h = height.toFloat()
         val left = dp(34f)
         val top = dp(6f)
-        val bottom = h - dp(6f)
+        // Two lanes: heart rate on top, breathing wave below.
+        val split = h * 0.62f
+        val bottom = split - dp(6f)
+        val brTop = split + dp(6f)
+        val brBottom = h - dp(4f)
         fun x(t: Long) = left + (w - left) * (1f - (now - t) / span)
 
         c.drawLine(left, top, w, top, gridPaint)
         c.drawLine(left, bottom, w, bottom, gridPaint)
+        c.drawLine(left, (brTop + brBottom) / 2f, w, (brTop + brBottom) / 2f, gridPaint)
 
         val br = Live.breathSnapshot()
         if (br.size >= 2) {
             path.reset()
             var started = false
-            val mid = (top + bottom) / 2f
-            val amp = (bottom - top) / 2f / 3f
+            val mid = (brTop + brBottom) / 2f
+            val amp = (brBottom - brTop) / 2f / 3f
             for ((t, v) in br) {
                 val px = x(t)
                 if (px < left) continue

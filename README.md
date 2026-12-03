@@ -41,7 +41,7 @@ Same layout as [OpenHRV](https://github.com/JanCBrammer/OpenHRV): `event,value,t
 | Artifact | RR interval rejected by the artifact filter, ms |
 | RMSSD | rolling RMSSD over the last 60 s, ms |
 | HeartRate | heart rate reported by the strap, bpm |
-| BreathSignal | normalized breathing wave, 5 Hz |
+| BreathSignal | breathing signal: chest acceleration along the sensor's z axis with gravity removed, mG, 10 Hz |
 | BreathingRate | breaths per minute, every 5 s |
 | PacerRate / PacerInhaleShare | pacer settings when recording starts or settings change (0 = pacer off) |
 
@@ -56,6 +56,10 @@ Local build: Android SDK + JDK 17, then `gradle assembleRelease`.
 ## Disclaimer
 
 For training and self-observation only. Not a medical device.
+
+## Credits
+
+Breathing detection follows the real-time method of [Every Breath You Take](https://github.com/kieranabrennan/every-breath-you-take) by Kieran Brennan (MIT License).
 
 ## License
 

@@ -126,93 +126,98 @@ object AccParser {
 }
 
 /**
- * Breathing from chest movement (accelerometer at 25 Hz).
- * Band-limits each axis (1 s average minus 15 s average), picks the axis that moves most,
- * and counts breaths with a hysteresis threshold. Accurate at rest, approximate while walking.
+ * Breathing from chest movement, following the real-time method of
+ * "Every Breath You Take" by Kieran Brennan (MIT License, github.com/kieranabrennan/every-breath-you-take):
+ * - gravity removed with a slow exponential mean, sensor noise with a fast one,
+ * - breathing signal = acceleration along the sensor's z axis (out of the chest),
+ * - one breath per descending zero crossing of that signal (here with added hysteresis).
+ * Input: accelerometer at 200 Hz in mG. Accurate at rest; body movement overrides it.
  */
 class BreathEstimator {
-    private val shortN = 25
-    private val longN = 375
-    private val shortBuf = Array(3) { ArrayDeque<Int>() }
-    private val longBuf = Array(3) { ArrayDeque<Int>() }
-    private val shortSum = LongArray(3)
-    private val longSum = LongArray(3)
+    private val gravity = DoubleArray(3)
+    private val smooth = DoubleArray(3)
+    private var hasGravity = false
     private var n = 0L
-    private val win = Array(3) { ArrayDeque<Double>() }   // 5 Hz, 30 s
-    private var axis = 0
-    private var tick = 0L
-    private var lastAxisPick = -1000L
-    private var armedLow = false
-    private val crossings = ArrayDeque<Long>()
+    private var t = 0.0                 // seconds, from the sample clock
+    private var armedHigh = false
+    private var lastCycleT = Double.NaN
 
-    /** Feed one sample. Every 5th sample returns the normalized breathing wave (about -3..3). */
+    /** Latest breathing signal in mG (z axis, gravity removed), for recording. */
+    var lastSignal = 0.0
+        private set
+    private val periods = ArrayDeque<Double>()
+    private val win = ArrayDeque<Double>()   // output samples for display scaling (30 s)
+
+    /** Feed one sample. Returns the normalized breathing wave (about -3..3) at 10 Hz, else null. */
     fun add(x: Int, y: Int, z: Int): Double? {
-        val s = intArrayOf(x, y, z)
-        for (a in 0..2) {
-            shortBuf[a].addLast(s[a]); shortSum[a] += s[a]
-            if (shortBuf[a].size > shortN) shortSum[a] -= shortBuf[a].removeFirst()
-            longBuf[a].addLast(s[a]); longSum[a] += s[a]
-            if (longBuf[a].size > longN) longSum[a] -= longBuf[a].removeFirst()
+        val a = doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble())
+        t += 1.0 / FS
+        if (!hasGravity) {
+            for (i in 0..2) gravity[i] = a[i]
+            hasGravity = true
+        }
+        for (i in 0..2) {
+            gravity[i] = GRAVITY_ALPHA * gravity[i] + (1 - GRAVITY_ALPHA) * a[i]
+            smooth[i] = NOISE_ALPHA * smooth[i] + (1 - NOISE_ALPHA) * (a[i] - gravity[i])
         }
         n++
-        if (n % 5L != 0L || longBuf[0].size < 125) return null
+        if (n % (FS / OUT_HZ) != 0L) return null
 
-        tick++
-        for (a in 0..2) {
-            val r = shortSum[a].toDouble() / shortBuf[a].size - longSum[a].toDouble() / longBuf[a].size
-            win[a].addLast(r)
-            if (win[a].size > 150) win[a].removeFirst()
-        }
-        if (tick - lastAxisPick >= 50) {
-            var best = 0
-            var bestSd = -1.0
-            for (a in 0..2) {
-                val sd = std(win[a])
-                if (sd > bestSd) { bestSd = sd; best = a }
+        val v = smooth[2]
+        win.addLast(v)
+        if (win.size > OUT_HZ * 30) win.removeFirst()
+
+        lastSignal = v
+        // Descending zero crossing with hysteresis: the signal must first rise above +thr,
+        // then fall below -thr, so sensor noise around zero is not counted as breaths.
+        val thr = maxOf(HYSTERESIS * std(win), MIN_THRESHOLD)
+        if (v > thr) armedHigh = true
+        if (armedHigh && v < -thr) {
+            armedHigh = false
+            val p = t - lastCycleT
+            if (lastCycleT.isNaN() || p >= MIN_PERIOD_S) {
+                if (!lastCycleT.isNaN() && p <= MAX_PERIOD_S) {
+                    periods.addLast(p)
+                    if (periods.size > 5) periods.removeFirst()
+                }
+                lastCycleT = t
             }
-            if (best != axis) { axis = best; armedLow = false }
-            lastAxisPick = tick
         }
-        val sd = std(win[axis])
-        val v = win[axis].last()
-        // Floors (in mG) keep a breath hold flat instead of blowing sensor noise up to full scale.
-        val scale = maxOf(sd, MIN_SCALE)
-        val thr = 0.4 * maxOf(sd, MIN_THRESHOLD_SD)
-        if (v < -thr) armedLow = true
-        if (armedLow && v > thr) {
-            if (crossings.isEmpty() || tick - crossings.last() >= 8) crossings.addLast(tick)
-            armedLow = false
-        }
-        while (crossings.isNotEmpty() && tick - crossings.first() > 225) crossings.removeFirst()
+
+        val scale = maxOf(std(win), MIN_SCALE)
         return (v / scale).coerceIn(-3.0, 3.0)
     }
 
-    private companion object {
-        const val MIN_SCALE = 6.0
-        const val MIN_THRESHOLD_SD = 3.0
-    }
-
-    /** Breaths per minute over the last 45 s, or null if not enough breaths yet. */
+    /** Breaths per minute from the median of the last breath durations, or null. */
     fun rate(): Double? {
-        if (crossings.size < 3) return null
-        if (tick - crossings.last() > 100) return null  // no breath detected for 20 s
-        val span = (crossings.last() - crossings.first()) / 5.0
-        if (span < 5.0) return null
-        return 60.0 * (crossings.size - 1) / span
+        if (periods.size < 2 || lastCycleT.isNaN() || t - lastCycleT > STALE_S) return null
+        val s = periods.sorted()
+        return 60.0 / s[s.size / 2]
     }
 
     fun reset() {
-        for (a in 0..2) {
-            shortBuf[a].clear(); longBuf[a].clear(); win[a].clear()
-            shortSum[a] = 0; longSum[a] = 0
-        }
-        n = 0; tick = 0; lastAxisPick = -1000L; armedLow = false
-        crossings.clear()
+        for (i in 0..2) { gravity[i] = 0.0; smooth[i] = 0.0 }
+        hasGravity = false
+        n = 0; t = 0.0; armedHigh = false; lastCycleT = Double.NaN; lastSignal = 0.0
+        periods.clear(); win.clear()
     }
 
     private fun std(d: ArrayDeque<Double>): Double {
         if (d.size < 2) return 0.0
         val m = d.average()
         return sqrt(d.sumOf { (it - m) * (it - m) } / d.size)
+    }
+
+    private companion object {
+        const val FS = 200L              // accelerometer sample rate, Hz
+        const val OUT_HZ = 10L           // breathing signal rate, Hz
+        const val GRAVITY_ALPHA = 0.999  // time constant about 5 s at 200 Hz
+        const val NOISE_ALPHA = 0.98     // time constant about 0.25 s at 200 Hz
+        const val MIN_PERIOD_S = 2.0     // faster than 30 breaths/min is noise
+        const val MAX_PERIOD_S = 30.0    // slower than 2 breaths/min is not breathing
+        const val STALE_S = 20.0         // no breath for this long: show no rate
+        const val HYSTERESIS = 0.3       // share of the signal's spread needed to count a crossing
+        const val MIN_THRESHOLD = 2.0    // mG, below this movement is treated as noise
+        const val MIN_SCALE = 3.0        // mG, keeps a breath hold flat on the chart
     }
 }

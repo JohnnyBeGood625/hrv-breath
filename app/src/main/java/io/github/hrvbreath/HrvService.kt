@@ -50,8 +50,8 @@ class HrvService : Service() {
         val PMD_CP: UUID = UUID.fromString("fb005c81-02e7-f387-1cad-8acd2d8df0c8")
         val PMD_DATA: UUID = UUID.fromString("fb005c82-02e7-f387-1cad-8acd2d8df0c8")
 
-        /** Start accelerometer: 25 Hz, 16-bit, range 8 G. */
-        val ACC_START = byteArrayOf(0x02, 0x02, 0x00, 0x01, 0x19, 0x00, 0x01, 0x01, 0x10, 0x00, 0x02, 0x01, 0x08, 0x00)
+        /** Start accelerometer: 200 Hz, 16-bit, range 8 G. */
+        val ACC_START = byteArrayOf(0x02, 0x02, 0x00, 0x01, 0xC8.toByte(), 0x00, 0x01, 0x01, 0x10, 0x00, 0x02, 0x01, 0x08, 0x00)
 
         @Volatile var instance: HrvService? = null
             private set
@@ -409,13 +409,13 @@ class HrvService : Service() {
         val samples = AccParser.parse(v) ?: return
         Live.accActive = true
         val now = SystemClock.elapsedRealtime()
-        // One packet carries many samples (25 Hz): spread them back in time instead of
+        // One packet carries many samples (200 Hz): spread them back in time instead of
         // giving them all the arrival time, which drew the wave as a staircase.
         val n = samples.size
         for ((idx, s) in samples.withIndex()) {
             val wave = breath.add(s[0], s[1], s[2]) ?: continue
-            Live.addBreath(now - (n - 1 - idx) * 40L, wave.toFloat())
-            recorder?.event("BreathSignal", String.format(Locale.US, "%.3f", wave))
+            Live.addBreath(now - (n - 1 - idx) * 5L, wave.toFloat())
+            recorder?.event("BreathSignal", String.format(Locale.US, "%.2f", breath.lastSignal))
         }
         val rate = breath.rate()
         Live.breathRate = rate ?: Double.NaN

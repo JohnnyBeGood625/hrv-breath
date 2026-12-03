@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_name">Sesja pomiarowa</string>
+
+    <string name="connect">Połącz</string>
+    <string name="disconnect">Rozłącz</string>
+    <string name="status_disconnected">Brak połączenia</string>
+    <string name="status_connecting">Łączenie…</string>
+    <string name="status_connected">Połączono: %1$s</string>
+    <string name="status_reconnecting">Utracono połączenie, ponowne łączenie…</string>
+    <string name="scanning">Szukanie pasa (5 s)…</string>
+    <string name="none_found">Nie znaleziono pasa. Załóż pas ze zwilżonymi elektrodami i zamknij inne aplikacje, które go używają.</string>
+    <string name="choose_sensor">Wybierz pas</string>
+    <string name="bt_off">Najpierw włącz Bluetooth.</string>
+    <string name="perm_denied">Do połączenia potrzebne jest uprawnienie Bluetooth.</string>
+
+    <string name="label_hr">tętno</string>
+    <string name="label_rmssd">RMSSD 60 s, ms</string>
+    <string name="label_breath">oddechy / min</string>
+    <string name="na">b.d.</string>
+    <string name="legend">Zielona linia: tętno z ostatnich 60 s. Niebieska fala: ruch klatki piersiowej (oddech).</string>
+    <string name="waiting">Czekam na dane…</string>
+
+    <string name="pacer">Pacer oddechu</string>
+    <string name="pacer_rate">Tempo: %1$s oddechów/min (cykl %2$s s)</string>
+    <string name="inhale_share">Wdech %1$d%% cyklu (wdech %2$s s, wydech %3$s s)</string>
+    <string name="sound">Dźwięk</string>
+    <string name="vibration">Wibracja</string>
+    <string name="inhale">Wdech</string>
+    <string name="exhale">Wydech</string>
+
+    <string name="record_start">Nagrywaj</string>
+    <string name="record_stop">Zatrzymaj i zapisz</string>
+    <string name="recording_to">Nagrywanie %2$s → Download/HRVBreath/%1$s</string>
+    <string name="record_failed">Nie udało się utworzyć pliku.</string>
+    <string name="connect_first">Najpierw połącz pas.</string>
+    <string name="summary">Zapisano: Download/HRVBreath/%1$s\nCzas: %2$s\nŚrednie tętno: %3$s ud./min\nRMSSD (cała sesja): %4$s ms\nŚrednie tempo oddechu: %5$s /min\nOdrzucone uderzenia: %6$d z %7$d</string>
+    <string name="notif_text">Tętno %1$s · RMSSD %2$s ms · oddech %3$s/min</string>
+</resources>

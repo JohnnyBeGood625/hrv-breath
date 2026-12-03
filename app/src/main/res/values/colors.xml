@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#1F9D6B</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="muted">#6B7C78</color>
+    <color name="grid">#22000000</color>
+    <color name="breath">#5B8DEF</color>
+    <color name="icon_bg">#0E3B2E</color>
+</resources>

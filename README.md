@@ -42,7 +42,8 @@ Same layout as [OpenHRV](https://github.com/JanCBrammer/OpenHRV): `event,value,t
 | RMSSD | rolling RMSSD over the last 60 s, ms |
 | HeartRate | heart rate reported by the strap, bpm |
 | BreathSignal | breathing signal: chest acceleration along the sensor's z axis with gravity removed, mG, 10 Hz |
-| BreathingRate | breaths per minute, every 5 s |
+| BreathingRate | breaths per minute, every 5 s (not while moving) |
+| Motion | 1 when body movement starts (breathing not measurable), 0 when it ends |
 | PacerRate / PacerInhaleShare | pacer settings when recording starts or settings change (0 = pacer off) |
 
 ## Build

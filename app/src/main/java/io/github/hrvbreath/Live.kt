@@ -10,6 +10,7 @@ object Live {
     @Volatile var rmssd = Double.NaN
     @Volatile var breathRate = Double.NaN
     @Volatile var accActive = false
+    @Volatile var moving = false
 
     @Volatile var recording = false
     @Volatile var recordingName = ""
@@ -46,6 +47,7 @@ object Live {
         rmssd = Double.NaN
         breathRate = Double.NaN
         accActive = false
+        moving = false
         synchronized(hrPts) { hrPts.clear() }
         synchronized(brPts) { brPts.clear() }
     }

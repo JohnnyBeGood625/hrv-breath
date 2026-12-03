@@ -417,6 +417,10 @@ class HrvService : Service() {
             Live.addBreath(now - (n - 1 - idx) * 5L, wave.toFloat())
             recorder?.event("BreathSignal", String.format(Locale.US, "%.2f", breath.lastSignal))
         }
+        if (breath.moving != Live.moving) {
+            Live.moving = breath.moving
+            recorder?.event("Motion", if (breath.moving) "1" else "0")
+        }
         val rate = breath.rate()
         Live.breathRate = rate ?: Double.NaN
         if (rate != null && now - lastBreathLog >= 5000) {

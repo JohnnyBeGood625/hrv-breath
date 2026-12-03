@@ -177,6 +177,7 @@ class MainActivity : Activity() {
         hrText.text = if (Live.conn == Conn.CONNECTED && Live.hr > 0) Live.hr.toString() else "–"
         rmssdText.text = if (Live.rmssd.isNaN()) "–" else Live.rmssd.roundToInt().toString()
         breathText.text = when {
+            Live.moving -> getString(R.string.moving)
             !Live.breathRate.isNaN() -> String.format(Locale.US, "%.1f", Live.breathRate)
             Live.conn == Conn.CONNECTED && !Live.accActive && Live.hr > 0 -> getString(R.string.na)
             else -> "–"

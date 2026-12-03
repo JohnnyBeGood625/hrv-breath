@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.hrvbreath"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.2.1"
     }
 
     // Fixed key for test builds, so a new APK installs over the old one.

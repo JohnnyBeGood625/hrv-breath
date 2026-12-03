@@ -147,6 +147,12 @@ class BreathEstimator {
         private set
     private val periods = ArrayDeque<Double>()
     private val win = ArrayDeque<Double>()   // output samples for display scaling (30 s)
+    private val motionWin = ArrayDeque<Double>()   // squared movement magnitude, last 2 s
+    private var motionUntil = -1.0
+
+    /** True while the body moves (standing up, walking): breathing cannot be measured then. */
+    var moving = false
+        private set
 
     /** Feed one sample. Returns the normalized breathing wave (about -3..3) at 10 Hz, else null. */
     fun add(x: Int, y: Int, z: Int): Double? {
@@ -168,11 +174,26 @@ class BreathEstimator {
         if (win.size > OUT_HZ * 30) win.removeFirst()
 
         lastSignal = v
+
+        // Movement: breathing moves the chest by a few to about 25 mG, walking or standing up
+        // by far more. While moving, and for a few seconds after, no breaths are counted.
+        motionWin.addLast(smooth[0] * smooth[0] + smooth[1] * smooth[1] + smooth[2] * smooth[2])
+        if (motionWin.size > OUT_HZ * 2) motionWin.removeFirst()
+        if (sqrt(motionWin.average()) > MOTION_RMS) {
+            if (!moving) {
+                periods.clear()
+                lastCycleT = Double.NaN
+                armedHigh = false
+            }
+            motionUntil = t + MOTION_HOLD_S
+        }
+        moving = t < motionUntil
+
         // Descending zero crossing with hysteresis: the signal must first rise above +thr,
         // then fall below -thr, so sensor noise around zero is not counted as breaths.
         val thr = maxOf(HYSTERESIS * std(win), MIN_THRESHOLD)
-        if (v > thr) armedHigh = true
-        if (armedHigh && v < -thr) {
+        if (!moving && v > thr) armedHigh = true
+        if (!moving && armedHigh && v < -thr) {
             armedHigh = false
             val p = t - lastCycleT
             if (lastCycleT.isNaN() || p >= MIN_PERIOD_S) {
@@ -188,18 +209,25 @@ class BreathEstimator {
         return (v / scale).coerceIn(-3.0, 3.0)
     }
 
-    /** Breaths per minute from the median of the last breath durations, or null. */
+    /**
+     * Breaths per minute from the median of the last 3 breath durations, or null when moving,
+     * when there are too few breaths, or when no breath came for 2.5 typical cycles (6-20 s).
+     */
     fun rate(): Double? {
-        if (periods.size < 2 || lastCycleT.isNaN() || t - lastCycleT > STALE_S) return null
-        val s = periods.sorted()
-        return 60.0 / s[s.size / 2]
+        if (moving || periods.size < 2 || lastCycleT.isNaN()) return null
+        val s = periods.toList().takeLast(3).sorted()
+        val period = s[s.size / 2]
+        val stale = (STALE_CYCLES * period).coerceIn(STALE_MIN_S, STALE_MAX_S)
+        if (t - lastCycleT > stale) return null
+        return 60.0 / period
     }
 
     fun reset() {
         for (i in 0..2) { gravity[i] = 0.0; smooth[i] = 0.0 }
         hasGravity = false
         n = 0; t = 0.0; armedHigh = false; lastCycleT = Double.NaN; lastSignal = 0.0
-        periods.clear(); win.clear()
+        periods.clear(); win.clear(); motionWin.clear()
+        motionUntil = -1.0; moving = false
     }
 
     private fun std(d: ArrayDeque<Double>): Double {
@@ -215,7 +243,11 @@ class BreathEstimator {
         const val NOISE_ALPHA = 0.98     // time constant about 0.25 s at 200 Hz
         const val MIN_PERIOD_S = 2.0     // faster than 30 breaths/min is noise
         const val MAX_PERIOD_S = 30.0    // slower than 2 breaths/min is not breathing
-        const val STALE_S = 20.0         // no breath for this long: show no rate
+        const val STALE_CYCLES = 2.5     // no breath for this many typical cycles: show no rate
+        const val STALE_MIN_S = 6.0
+        const val STALE_MAX_S = 20.0
+        const val MOTION_RMS = 35.0      // mG over 2 s; deep seated breathing reached about 21
+        const val MOTION_HOLD_S = 5.0    // keep "moving" this long after movement stops
         const val HYSTERESIS = 0.3       // share of the signal's spread needed to count a crossing
         const val MIN_THRESHOLD = 2.0    // mG, below this movement is treated as noise
         const val MIN_SCALE = 3.0        // mG, keeps a breath hold flat on the chart
